@@ -122,8 +122,19 @@ export interface TargetRow {
   count_from: number
   alerts: number
   became_target: boolean
+  has_exclusion?: boolean
   status?: string | null
   crisis?: boolean
+}
+
+/** 대상자인데 제외 등록이 없는 학생(제외 처리 화면) */
+export interface UnregisteredTarget {
+  student_id: string
+  name: string
+  class: number
+  score: number
+  stage: Stage
+  records: Record<string, Counts>
 }
 
 export interface Dashboard {

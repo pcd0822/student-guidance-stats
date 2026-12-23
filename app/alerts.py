@@ -55,9 +55,16 @@ def compute_alerts(
     return out
 
 
-def _became_target(records, exclusion, rules, guidances, alerts) -> bool:
-    """지금 대상자인데, 서류에 없는 내역까지 모두 뺐다면 대상자가 아니었을 경우."""
-    months = list(records.keys())
+def became_target(records, exclusion, rules, guidances, alerts, months=None) -> bool:
+    """대상자 명단의 「대상자 됨」 표시: 명단과 같은 달(months)로 센다. alerts 는 아직 확인하지 않은 알림."""
+    return _became_target(records, exclusion, rules, guidances or [], alerts, months)
+
+
+def _became_target(records, exclusion, rules, guidances, alerts, months=None) -> bool:
+    """지금 대상자인데, 서류에 없는 내역까지 모두 뺐다면 대상자가 아니었을 경우.
+
+    months 를 주지 않으면 자료가 있는 모든 달로 센다(알림 목록의 표시)."""
+    months = list(records.keys()) if months is None else [m for m in months if m in records]
     now = R.compute_student(records, months, rules, exclusion, guidances)
     th = int(rules.get("threshold", 3))
     if now["score"] < th:
@@ -65,7 +72,9 @@ def _became_target(records, exclusion, rules, guidances, alerts) -> bool:
     # 알림 횟수만큼 더 뺀 가상의 기록
     adj = {m: dict(v) for m, v in records.items()}
     for a in alerts:
-        rec = adj[a["month"]]
+        rec = adj.get(a["month"])
+        if rec is None:
+            continue
         rec[a["item"]] = max(0, int(rec.get(a["item"], 0)) - (a["recorded"] - a["documented"]))
     hypo = R.compute_student(adj, months, rules, exclusion, guidances)
     return hypo["score"] < th

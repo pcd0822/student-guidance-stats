@@ -9,7 +9,7 @@
 ### 설치 파일로 (권장)
 
 1. [**GuidanceStats-install.zip 내려받기**](https://github.com/pcd0822/student-guidance-stats/releases/latest/download/GuidanceStats-install.zip)
-2. 압축을 풀고 `install.bat` 을 두 번 누릅니다.
+2. 압축을 모두 풀고(`install.bat` 과 `get.ps1` 이 같은 폴더에 있어야 합니다) `install.bat` 을 두 번 누릅니다.
    「Windows의 PC 보호」 창이 뜨면 **추가 정보 → 실행**을 누릅니다.
 3. 처음에는 Python 과 필요한 프로그램을 내려받느라 몇 분 걸립니다. 관리자 권한은 필요 없습니다.
 4. 바탕 화면에 바로 가기 두 개가 생깁니다.
@@ -17,6 +17,8 @@
    - **생활지도 통계 업데이트** — 최신판으로 바꿉니다. 입력한 자료(`data` 폴더)는 그대로 남습니다.
 
 설치 위치는 `C:\Users\<사용자>\GuidanceStats` 입니다. 처음 설치 때만 검은 창에 설치 과정이 보이고, 준비가 끝나면 창은 저절로 닫힙니다. 그다음부터는 바탕 화면 바로 가기를 누르면 검은 창 없이 앱 창만 열리고, 앱 창을 닫으면 앱이 꺼집니다(v1.0.6).
+
+v1.0.6 까지 설치한 컴퓨터에서 「생활지도 통계 업데이트」 를 눌렀을 때 "Access is denied" 가 나오면, 위 1~2 를 한 번 다시 하십시오(새 설치 파일로 덮어 설치. 입력한 자료는 그대로 남습니다). 그 뒤로는 바로 가기 업데이트가 됩니다.
 
 ### 직접 내려받아서
 
@@ -57,7 +59,7 @@ xattr -d com.apple.quarantine start.command start.sh
 - 앱 창(pywebview)이 열립니다. 창을 띄울 수 없으면 기본 브라우저로 `http://127.0.0.1:<빈 포트>` 를 엽니다.
 - 서버는 127.0.0.1에만 바인딩합니다(같은 네트워크의 다른 컴퓨터에서 접속할 수 없습니다).
 - 브라우저로 열고 싶으면 `./start.sh --browser`.
-- 윈도우 준비 과정은 `scripts/bootstrap.ps1`, 설치·업데이트는 `installer/install.bat` → `scripts/install.ps1` 에 있습니다.
+- 윈도우 준비 과정은 `scripts/bootstrap.ps1`, 설치·업데이트는 `installer/install.bat` → `installer/get.ps1`(내려받기) → `scripts/install.ps1` 에 있습니다.
 
 ## 화면
 

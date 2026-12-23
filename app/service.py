@@ -208,13 +208,13 @@ def target_rows(conn: sqlite3.Connection, year: int, grade: int, months: Optiona
     students = load_students(conn, year, grade)
     excl = load_exclusions(conn, year)
     guid = load_guidance(conn, year)
-    open_alerts = {
-        r["student_id"]: (r["n"], r["bt"])
-        for r in conn.execute(
-            "SELECT student_id, COUNT(*) n, MAX(became_target) bt FROM exclusion_alerts WHERE school_year = ? AND status = 'open' GROUP BY student_id",
-            (year,),
-        )
-    }
+    # 아직 확인하지 않은 「서류에 없는 내역」 알림(학생별)
+    open_alerts: Dict[str, List[Dict[str, Any]]] = {}
+    for r in conn.execute(
+        "SELECT student_id, month, item, recorded, documented FROM exclusion_alerts WHERE school_year = ? AND status = 'open'",
+        (year,),
+    ):
+        open_alerts.setdefault(r["student_id"], []).append(dict(r))
     th = int(rules["threshold"])
     roster = RO.roster_map(conn, year)
     out = []
@@ -226,16 +226,37 @@ def target_rows(conn: sqlite3.Connection, year: int, grade: int, months: Optiona
         stage = R.stage_info(len(g), rules, grade)
         last = g[-1] if g else None
         cs = R.counting_start(g, rules)
+        mine = open_alerts.get(sid, [])
+        # 「대상자 됨」: 명단과 같은 달로 세었을 때, 확인하지 않은 서류 밖 횟수가 없었다면 기준 미만인 학생
+        became = bool(mine) and A.became_target(st["records"], excl.get(sid), rules, g, mine, months)
         out.append({
             "student_id": sid, "name": st["name"], "class": st["class"],
             "totals": res["eff"], "raw": res["raw"], "doc": res["doc"],
             "score": res["score"], "carry": res["carry"], "months": res["months"],
             "stage": stage, "guidance_count": len(g),
             "last_guidance": last, "count_from": cs if cs and cs > 0 else start,
-            "alerts": open_alerts.get(sid, (0, 0))[0], "became_target": bool(open_alerts.get(sid, (0, 0))[1]),
+            "alerts": len(mine), "became_target": became, "has_exclusion": sid in excl,
             "status": (roster.get(sid) or {}).get("status"), "crisis": bool((roster.get(sid) or {}).get("crisis")),
         })
-    out.sort(key=lambda r: (not r["became_target"], r["student_id"]))
+    # 학번 오름차순 하나로만 놓는다(표시가 있는 학생을 따로 올리지 않는다)
+    out.sort(key=lambda r: r["student_id"])
+    return out
+
+
+def unregistered_targets(conn: sqlite3.Connection, year: int) -> List[Dict[str, Any]]:
+    """대상자인데 제외 등록이 없는 학생(제외 처리 화면에서 바로 등록하도록). 자료가 있는 모든 달 기준, 학번순."""
+    grades = sorted({int(r[0]) for r in conn.execute("SELECT DISTINCT grade FROM monthly_records WHERE school_year = ?", (year,))})
+    out = []
+    for g in grades:
+        for t in target_rows(conn, year, g):
+            if t["has_exclusion"]:
+                continue
+            out.append({
+                "student_id": t["student_id"], "name": t["name"], "class": t["class"],
+                "score": t["score"], "stage": t["stage"],
+                "records": {str(pm["month"]): pm["raw"] for pm in t["months"]},
+            })
+    out.sort(key=lambda r: r["student_id"])
     return out
 
 

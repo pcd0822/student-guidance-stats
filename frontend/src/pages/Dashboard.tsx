@@ -244,7 +244,10 @@ export default function Dashboard() {
             <div className="flex flex-col gap-2 border-b border-line px-5 py-4">
               <MonthChips start={start} value={targetMonths} onChange={setTargetMonths} available={avail} label="집계할 달" />
               <p className="text-xs text-muted">
-                학생마다 마지막 생활지도 다음 달부터 체크한 달까지 제외·이월 규칙을 적용해 셉니다. 기준 {state!.settings.rules.threshold}점 이상.
+                학생마다 마지막 생활지도 다음 달부터 체크한 달까지 제외·이월 규칙을 적용해 셉니다. 기준 {state!.settings.rules.threshold}점 이상. 학번 순서로 놓습니다.
+              </p>
+              <p className="text-xs text-muted">
+                「대상자 됨」은 제외를 등록한 학생에게만 붙습니다. 아직 확인하지 않은 「서류에 없는 내역」 횟수를 빼면 기준 점수 미만인 학생입니다. 표시가 없는 학생은 제외 등록이 없거나, 서류에 없는 횟수를 빼도 기준 점수 이상인 학생입니다.
               </p>
             </div>
             {!data ? (

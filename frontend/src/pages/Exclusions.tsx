@@ -4,9 +4,9 @@ import { useApp } from '@/context'
 import { api, download } from '@/lib/api'
 import { cn, normalizeId } from '@/lib/format'
 import { schoolMonths } from '@/lib/months'
-import type { Alert, Counts, ExEntry, Exclusion, Item } from '@/lib/types'
+import type { Alert, Counts, ExEntry, Exclusion, Item, UnregisteredTarget } from '@/lib/types'
 import { ITEM_LABEL, ITEMS } from '@/lib/types'
-import { Card, Empty, Field, Loading, PageTitle, SaveButton, Toggle } from '@/components/ui'
+import { Card, Empty, Field, Loading, PageTitle, SaveButton, StageBadge, Toggle } from '@/components/ui'
 import ExclusionBulk from './ExclusionBulk'
 
 const ZERO: Counts = { abs: 0, late: 0, leave: 0, result: 0 }
@@ -28,11 +28,19 @@ export default function Exclusions() {
   const [focusItem, setFocusItem] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [bulk, setBulk] = useState(false)
+  const [unreg, setUnreg] = useState<UnregisteredTarget[]>([])
+  // 「제외 등록이 없는 대상자」에서 고른 학생: 새 제외 등록 칸을 이 학생으로 채워 연다
+  const [seed, setSeed] = useState<UnregisteredTarget | null>(null)
 
   const load = async () => {
-    const [l, a] = await Promise.all([api.get<Exclusion[]>('/exclusions', { school_year: year }), api.get<Alert[]>('/alerts', { school_year: year })])
+    const [l, a, u] = await Promise.all([
+      api.get<Exclusion[]>('/exclusions', { school_year: year }),
+      api.get<Alert[]>('/alerts', { school_year: year }),
+      api.get<UnregisteredTarget[]>('/exclusions/unregistered-targets', { school_year: year }),
+    ])
     setList(l)
     setAlerts(a)
+    setUnreg(u)
   }
   useEffect(() => {
     load().catch((e) => toast(e.message, 'error'))
@@ -97,6 +105,7 @@ export default function Exclusions() {
               <button
                 className="btn btn-secondary"
                 onClick={() => {
+                  setSeed(null)
                   setAdding(true)
                   setBulk(false)
                   setOpen(null)
@@ -201,8 +210,10 @@ export default function Exclusions() {
 
       {adding && (
         <Card title="새 제외 등록">
+          <div id="ex-new" className="scroll-mt-4" />
           <ExclusionEditor
-            initial={{ student_id: '', name: '', all_period: false, all_reason: '', months: {} }}
+            key={seed?.student_id || 'new'}
+            initial={{ student_id: seed?.student_id || '', name: seed?.name || '', all_period: false, all_reason: '', months: {}, records: seed?.records }}
             isNew
             onCancel={() => setAdding(false)}
             onSaved={(sid) => {
@@ -249,6 +260,50 @@ export default function Exclusions() {
                 </li>
               )
             })}
+          </ul>
+        )}
+      </Card>
+
+      <Card
+        title={
+          <span className="flex items-center gap-2">
+            제외 등록이 없는 대상자
+            <span className="num text-sm font-medium text-muted">{unreg.length}명</span>
+          </span>
+        }
+        pad={false}
+      >
+        <p className="border-b border-line px-5 py-3 text-xs text-muted">
+          대시보드 대상자 명단에는 있지만 제외를 등록하지 않아 위 제외 명단에 나오지 않는 학생입니다. 자료가 있는 모든 달로 센 값이고 학번 순서입니다. 서류로 확인된 미인정이 있을 때만 등록하십시오.
+        </p>
+        {!list ? (
+          <Loading />
+        ) : unreg.length === 0 ? (
+          <p className="px-5 py-6 text-center text-sm text-muted">제외 등록이 없는 대상자가 없습니다.</p>
+        ) : (
+          <ul className="max-h-[420px] divide-y divide-line overflow-auto">
+            {unreg.map((u) => (
+              <li key={u.student_id} className="flex items-center gap-3 px-5 py-2.5">
+                <span className="num w-14 text-xs text-muted">{u.student_id}</span>
+                <span className="w-20 font-medium text-ink-strong">{u.name}</span>
+                <span className="num text-sm text-ink">누적 {u.score}점</span>
+                <StageBadge stage={u.stage} />
+                {!readonly && (
+                  <button
+                    className="btn btn-secondary btn-sm ml-auto"
+                    onClick={() => {
+                      setSeed(u)
+                      setAdding(true)
+                      setBulk(false)
+                      setOpen(null)
+                      setTimeout(() => document.getElementById('ex-new')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60)
+                    }}
+                  >
+                    <Plus size={14} /> 제외 등록
+                  </button>
+                )}
+              </li>
+            ))}
           </ul>
         )}
       </Card>

@@ -29,7 +29,7 @@ jobs:
       - name: 설치 파일 묶기
         run: |
           mkdir -p dist/GuidanceStats-install
-          cp installer/install.bat installer/README.txt dist/GuidanceStats-install/
+          cp installer/install.bat installer/get.ps1 installer/README.txt dist/GuidanceStats-install/
           (cd dist && zip -r GuidanceStats-install.zip GuidanceStats-install)
       - name: 릴리스 만들기 또는 설치 파일 바꿔 붙이기
         env:

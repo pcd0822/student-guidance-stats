@@ -5,13 +5,19 @@ rem  Student guidance stats - installer / updater (Windows)
 rem  Downloads the latest release from GitHub and installs it to
 rem  %USERPROFILE%\GuidanceStats. Existing data\ is never touched.
 rem  This file is ASCII on purpose (Korean user paths stay safe in cmd).
+rem
+rem  The download itself lives in get.ps1 (same folder). Do NOT inline it
+rem  here as a one-line powershell command: security software blocks a command
+rem  line that downloads and runs a script ("Access is denied").
 rem ==================================================================
 set "GS_REPO=pcd0822/student-guidance-stats"
 
 rem Run from a temp copy so updating the install folder cannot break this script.
 if /i not "%~1"=="--from-temp" (
   if not defined GS_DEST if exist "%~dp0..\start.bat" for %%I in ("%~dp0..") do set "GS_DEST=%%~fI"
+  if not exist "%~dp0get.ps1" goto :noget
   copy /y "%~f0" "%TEMP%\gs_install.bat" >nul
+  copy /y "%~dp0get.ps1" "%TEMP%\gs_get.ps1" >nul
   "%TEMP%\gs_install.bat" --from-temp
 )
 
@@ -21,7 +27,7 @@ echo  Student guidance stats - install / update
 echo  Folder: %GS_DEST%
 echo.
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $src=$env:GS_SOURCE; if (-not $src) { $t=Join-Path $env:TEMP ('gs_'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $t | Out-Null; $ref='heads/main'; try { $r=Invoke-RestMethod -UseBasicParsing -Uri ('https://api.github.com/repos/'+$env:GS_REPO+'/releases/latest'); $ref='tags/'+$r.tag_name } catch { }; Write-Host ('  Downloading '+$env:GS_REPO+' ('+$ref+') ...'); Invoke-WebRequest -UseBasicParsing -Uri ('https://github.com/'+$env:GS_REPO+'/archive/refs/'+$ref+'.zip') -OutFile (Join-Path $t 'src.zip'); Expand-Archive -Path (Join-Path $t 'src.zip') -DestinationPath $t -Force; $src=(Get-ChildItem -Path $t -Directory | Select-Object -First 1).FullName }; & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $src 'scripts\install.ps1') -Source $src -Dest $env:GS_DEST; exit $LASTEXITCODE"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0gs_get.ps1"
 set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" (
   echo.
@@ -30,3 +36,10 @@ if not "%RC%"=="0" (
   if not defined GS_NORUN pause
 )
 exit /b %RC%
+
+:noget
+echo.
+echo  get.ps1 is missing next to install.bat.
+echo  Unzip the whole GuidanceStats-install.zip first, then run install.bat again.
+if not defined GS_NORUN pause
+exit /b 1

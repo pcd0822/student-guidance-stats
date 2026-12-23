@@ -366,6 +366,12 @@ def exclusions(school_year: Optional[int] = None):
         return S.list_exclusions(conn, _year(conn, school_year))
 
 
+@app.get("/api/exclusions/unregistered-targets")
+def unregistered_targets(school_year: Optional[int] = None):
+    with db.session() as conn:
+        return S.unregistered_targets(conn, _year(conn, school_year))
+
+
 @app.put("/api/exclusions")
 def save_exclusion(body: Dict[str, Any] = Body(...)):
     with db.session() as conn:
