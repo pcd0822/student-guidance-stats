@@ -235,6 +235,15 @@ export interface MinutesPayload {
   datetime_text: string
   referred_line: string
   students: MinutesStudent[]
+  /** 손으로 더한 항목(v1.0.8). 옛 회의록에는 없다 */
+  referred_extra?: string[] // 1. 아래 2), 3) …
+  plan_extra?: string[] // 3. 아래 3), 4) …
+  extra_sections?: MinutesSection[] // 4., 5. …
+}
+
+export interface MinutesSection {
+  title: string
+  items: string[]
 }
 
 export interface Meeting {

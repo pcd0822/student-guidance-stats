@@ -46,6 +46,7 @@ Claude Code 가 이 저장소에서 일할 때 먼저 읽는 문서입니다. �
   | 1.0.5 | 미인정 현황 공유(교내망 링크·공유 파일), xlsx·PDF 내려받기 |
   | 1.0.6 | 검은 창 없이 켜기(바로 가기 → start.vbs → pythonw -m app --launcher) |
   | 1.0.7 | 업데이트 실행 거부 고침(내려받기를 installer/get.ps1 로 옮김), 대상자 명단 학번순·「대상자 됨」 기준 통일, 제외 처리에 「제외 등록이 없는 대상자」 |
+  | 1.0.8 | 회의록에 항목 추가(1.·3. 아래 n) 줄, 4.·5. 큰 항목), 저장 창에서 이름을 고쳐도 확장자 유지 |
 
 ## 구조
 
@@ -114,6 +115,8 @@ cd frontend && npm run build                 # app/static 에 빌드(커밋 대�
 - **DB 는 마이그레이션이 없습니다**(`CREATE TABLE IF NOT EXISTS` 만). 새 표는 괜찮지만 기존 표에 열을 더하면 이미 쓰는 학교 PC 에서 업데이트 뒤 오류가 납니다. 열을 더할 때는 `ALTER TABLE … ADD COLUMN` 을 함께 넣습니다. 설정값은 `settings` 표의 키로 두면 안전합니다(공유 설정 `share` 처럼).
 - **install.bat 에 내려받기 명령을 한 줄로 넣지 않습니다(v1.0.7)**: `powershell -Command "… Invoke-WebRequest … & powershell -File …"` 처럼 내려받아 실행하는 명령 줄은 보안 프로그램이 실행 자체를 막습니다("Access is denied", 종료 코드 5 — V3 Lite 가 깔린 PC 에서 재현). 내려받기는 `installer/get.ps1` 에 두고 bat 은 `-File` 로만 부릅니다. `tests/test_installer.py` 가 지키고, 릴리스 zip 에 get.ps1 이 함께 들어갑니다. CI 는 `GS_SOURCE` 로 내려받기를 건너뛰므로 이 경로는 개발 PC 에서 `GS_DEST` 를 임시 폴더로 두고 직접 돌려 봅니다.
 - **대상자 명단의 「대상자 됨」(v1.0.7)**: 명단과 같은 달로, 아직 확인하지 않은 알림만으로 `alerts.became_target` 이 그때그때 계산합니다. `exclusion_alerts.became_target` 열(학년도 전체 달 기준)은 제외 처리 화면의 알림 목록·엑셀에만 씁니다. 명단은 학번 오름차순 하나입니다.
+- **회의록에 손으로 더한 항목(v1.0.8)**: `meetings.payload`(JSON)의 `referred_extra`(1. 아래 2)부터), `plan_extra`(3. 아래 3)부터), `extra_sections`(`{title, items}`, 4.부터)에 둡니다. 옛 회의록에는 이 키가 없으므로 화면과 `app/minutes.py` 둘 다 없으면 빈 목록으로 읽습니다. hwpx 에는 빈 줄을 넣지 않고 번호를 이어 붙입니다. 심의 내용의 줄을 늘릴 때는 `render_section` 의 `new` 목록에 문단을 더하면 칸 높이가 함께 계산됩니다.
+- **저장 창(v1.0.8)**: `JsApi.save_file` 은 `file_types` 를 줍니다. 형식을 주지 않으면 윈도우 저장 창이 「모든 파일」이 되어, 이름을 고칠 때 확장자가 빠진 파일(한글에서 열리지 않는 hwpx)이 저장됩니다. 그래도 빠지면 `keep_extension` 이 원래 확장자를 붙이고, 같은 이름이 있으면 덮어쓰지 않고 (2) 를 붙입니다.
 - **검은 창 없이 켜기(v1.0.6)**: 바로 가기 → `wscript start.vbs` → `pythonw -m app --launcher`. pythonw 는 `sys.stdout` 이 None 이라 출력은 `data/launch.log` 로 돌리고, 켜지 못하면 알림 상자를 띄웁니다. 패키지 설치가 필요하면(`.venv/.requirements.sha256` 이 `bootstrap.ps1` 의 Get-ReqHash 와 다르면) 또는 pywebview 를 못 쓰면 보이는 `start.bat` 창으로 넘기고, `GS_HANDOFF` 로 되풀이를 막습니다. 브라우저 모드는 서버를 끌 창이 필요하므로 언제나 start.bat 창에서 돕니다. `requirements_hash` 는 `tests/test_launcher.py` 가 PowerShell 값과 대조합니다.
 
 ## 이미 확정된 결정

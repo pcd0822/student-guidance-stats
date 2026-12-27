@@ -107,6 +107,32 @@ def clean_tmp() -> None:
         shutil.rmtree(d, ignore_errors=True)
 
 
+def save_file_types(filename: str) -> tuple:
+    """저장 창의 파일 형식 목록. 형식을 주지 않으면 「모든 파일」이 되어 이름을 고칠 때 확장자가 빠진다."""
+    ext = Path(filename).suffix.lstrip(".")
+    if not ext.isalnum():
+        return ("All files (*.*)",)
+    return ("%s (*.%s)" % (ext.upper(), ext), "All files (*.*)")
+
+
+def keep_extension(path: str, filename: str) -> Path:
+    """저장 창에서 이름을 고치다 확장자가 빠졌으면 원래 확장자를 붙인다(v1.0.8).
+
+    확장자가 없는 hwpx 는 한글에서 열리지 않는다. 붙인 이름의 파일이 이미 있으면 덮어쓰지 않고 (2), (3) … 을 붙인다
+    (저장 창은 확장자 없는 이름으로만 덮어쓰기를 물었기 때문).
+    """
+    ext = Path(filename).suffix
+    p = Path(path)
+    if not ext or p.suffix.lower() == ext.lower():
+        return p
+    out = p.with_name(p.name + ext)
+    n = 2
+    while out.exists():
+        out = p.with_name("%s (%d)%s" % (p.name, n, ext))
+        n += 1
+    return out
+
+
 class JsApi:
     """창 안의 화면이 부르는 기능(파일 저장·열기). 브라우저 모드에서는 쓰지 않는다.
 
@@ -123,14 +149,18 @@ class JsApi:
         import webview
 
         try:
-            res = self._window.create_file_dialog(webview.SAVE_DIALOG, save_filename=filename)
+            try:
+                res = self._window.create_file_dialog(
+                    webview.SAVE_DIALOG, save_filename=filename, file_types=save_file_types(filename))
+            except ValueError:  # 파일 형식 글자를 받아들이지 않는 판이면 형식 없이 연다
+                res = self._window.create_file_dialog(webview.SAVE_DIALOG, save_filename=filename)
         except Exception as e:  # pragma: no cover
             return {"ok": False, "error": str(e)}
         if not res:
             return {"ok": False, "cancelled": True}
-        path = res if isinstance(res, str) else res[0]
-        Path(path).write_bytes(base64.b64decode(b64))
-        return {"ok": True, "path": path}
+        path = keep_extension(res if isinstance(res, str) else res[0], filename)
+        path.write_bytes(base64.b64decode(b64))
+        return {"ok": True, "path": str(path)}
 
     def open_temp(self, filename: str, b64: str) -> dict:
         """인쇄용: 임시 파일로 저장해 기본 프로그램(미리보기 등)으로 연다."""

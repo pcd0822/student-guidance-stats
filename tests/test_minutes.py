@@ -179,3 +179,45 @@ def test_no_students():
 
 def test_validate_default_template():
     M.validate_template(DEFAULT_TEMPLATE.read_bytes())
+
+
+# ---------------------------------------------------------------- 손으로 더한 항목 (v1.0.8)
+
+def _lines_of(payload):
+    gen = M.read_hwpx_section(M.render_hwpx(payload))
+    assert M.check_tables(gen) == []
+    return [l.strip() for l in M.dump_section(gen)]
+
+
+def test_extra_items_are_numbered_in_order():
+    p = dict(PAYLOAD, referred_extra=["추가 회부 사유", "  ", "둘째 사유"], plan_extra=["학부모 상담 실시"],
+             extra_sections=[{"title": "기타 협의 사항", "items": ["다음 회의 일정", ""]}, {"title": "", "items": []},
+                             {"title": "", "items": ["제목 없는 항목"]}])
+    got = _lines_of(p)
+    i = got.index("1. 학생선도 소위원회 회부 학생")
+    assert got[i + 2:i + 4] == ["2) 추가 회부 사유", "3) 둘째 사유"]  # 빈 줄은 빼고 번호를 잇는다
+    assert got[i + 4].startswith("2. 학생선도 소위원회 회부 학생 위반 사항")
+    j = got.index("3) 학부모 상담 실시")
+    assert j > got.index("TABLE 2x3")  # 생활지도 대상자 표 뒤
+    # 빈 큰 항목은 빠지고 번호는 4, 5 로 이어진다
+    assert got[j + 1:] == ["4. 기타 협의 사항", "1) 다음 회의 일정", "5.", "1) 제목 없는 항목"]
+
+
+def test_extra_item_newlines_become_one_paragraph():
+    got = _lines_of(dict(PAYLOAD, plan_extra=["첫 줄\n둘째 줄"]))
+    assert "3) 첫 줄 둘째 줄" in got
+
+
+def test_old_meeting_without_extra_keys_is_unchanged():
+    base = M.dump_section(M.read_hwpx_section(M.render_hwpx(PAYLOAD)))
+    empty = dict(PAYLOAD, referred_extra=[], plan_extra=[""], extra_sections=[{"title": " ", "items": []}])
+    assert M.dump_section(M.read_hwpx_section(M.render_hwpx(empty))) == base
+
+
+def test_extra_items_grow_the_content_cell():
+    def height(payload):
+        root = M.read_hwpx_section(M.render_hwpx(payload))
+        return int(next(root.iter(M.q("tbl"))).find(M.q("sz")).get("height"))
+
+    more = dict(PAYLOAD, referred_extra=["가", "나"])
+    assert height(more) == height(PAYLOAD) + 2 * M.LINE_H

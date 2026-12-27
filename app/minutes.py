@@ -319,6 +319,28 @@ def _text_p(proto: etree._Element, text: str) -> etree._Element:
     return np_
 
 
+def _one_line(v: Any) -> str:
+    """hwpx 한 문단에 들어갈 글자(줄바꿈은 빈칸으로)."""
+    return " ".join(str(v or "").split())
+
+
+def extra_lines(v: Any) -> List[str]:
+    """손으로 더한 항목 목록에서 빈 줄을 뺀 것."""
+    return [t for t in (_one_line(x) for x in (v or [])) if t]
+
+
+def extra_sections(p: Dict[str, Any]) -> List[Tuple[str, List[str]]]:
+    """손으로 더한 큰 항목(4., 5. …). 제목도 줄도 없는 것은 뺀다."""
+    out = []
+    for s in p.get("extra_sections") or []:
+        if not isinstance(s, dict):
+            continue
+        title, items = _one_line(s.get("title")), extra_lines(s.get("items"))
+        if title or items:
+            out.append((title, items))
+    return out
+
+
 def _height_of(p: etree._Element) -> int:
     t = p.find(".//" + q("tbl"))
     if t is not None:
@@ -356,6 +378,8 @@ def render_section(tpl: Template, p: Dict[str, Any]) -> etree._Element:
     new.append(_text_p(pt, "[안건1: %s]" % p.get("agenda", "")))
     new.append(_text_p(pt, "1. 학생선도 소위원회 회부 학생"))
     new.append(_text_p(pt, "  1) " + p.get("referred_line", "")))
+    for i, t in enumerate(extra_lines(p.get("referred_extra"))):
+        new.append(_text_p(pt, "  %d) %s" % (i + 2, t)))
     new.append(_text_p(pt, "2. 학생선도 소위원회 회부 학생 위반 사항(%s 기준)" % p.get("basis_date_text", "")))
     z = 10
     if students:
@@ -375,9 +399,19 @@ def render_section(tpl: Template, p: Dict[str, Any]) -> etree._Element:
         new.append(_replace_tbl(p_tbl3, build_tbl3(proto3, guide, z)))
     else:
         new.append(_text_p(pt, "    해당 학생 없음"))
+    for i, t in enumerate(extra_lines(p.get("plan_extra"))):
+        new.append(_text_p(pt, "  %d) %s" % (i + 3, t)))
     empty2 = copy.deepcopy(pe)
     _drop_lineseg(empty2)
     new.append(empty2)
+    # 손으로 더한 큰 항목(4., 5. …)
+    for n, (title, items) in enumerate(extra_sections(p), start=4):
+        new.append(_text_p(pt, ("%d. %s" % (n, title)).rstrip()))
+        for i, t in enumerate(items):
+            new.append(_text_p(pt, "  %d) %s" % (i + 1, t)))
+        empty_n = copy.deepcopy(pe)
+        _drop_lineseg(empty_n)
+        new.append(empty_n)
 
     for old in sub.findall(q("p")):
         sub.remove(old)
@@ -417,6 +451,12 @@ def preview_text(p: Dict[str, Any]) -> str:
     for s in p.get("students") or []:
         if s.get("kind") == "guidance":
             lines.append("<%s><%s><%s>" % (s["student_id"], s["name"], s.get("measure_text", "")))
+    more = ["1-%d) %s" % (i + 2, t) for i, t in enumerate(extra_lines(p.get("referred_extra")))]
+    more += ["3-%d) %s" % (i + 3, t) for i, t in enumerate(extra_lines(p.get("plan_extra")))]
+    for n, (title, items) in enumerate(extra_sections(p), start=4):
+        more.append(("%d. %s" % (n, title)).rstrip())
+        more += ["%d) %s" % (i + 1, t) for i, t in enumerate(items)]
+    lines.extend(more)
     return "\r\n".join(lines) + "\r\n"
 
 

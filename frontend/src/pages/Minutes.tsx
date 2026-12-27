@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, CheckCircle2, Download, FilePlus2, FileText, RefreshCw, Trash2, Undo2, X } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Download, FilePlus2, FileText, Plus, RefreshCw, Trash2, Undo2, X } from 'lucide-react'
 import { useApp } from '@/context'
 import { api, download } from '@/lib/api'
 import { normalizeId, today } from '@/lib/format'
-import type { Dashboard, Meeting, MinutesPayload, MinutesStudent, TargetRow } from '@/lib/types'
+import type { Dashboard, Meeting, MinutesPayload, MinutesSection, MinutesStudent, TargetRow } from '@/lib/types'
 import { Card, Empty, Field, Loading, Modal, PageTitle, SaveButton, Spinner, StageBadge, Toggle } from '@/components/ui'
 
 const WEEK = '일월화수목금토'
@@ -20,6 +20,38 @@ function AutoText({ value, onChange, className = '' }: { value: string; onChange
   return <textarea ref={ref} rows={1} className={`edit block overflow-hidden ${className}`} value={value} onChange={(e) => onChange(e.target.value)} />
 }
 const PER_TABLE = 3
+
+/** 미리보기 지면 안의 작은 단추(인쇄·hwpx 에는 나오지 않는다) */
+function AddLine({ label, onClick, className = '' }: { label: string; onClick: () => void; className?: string }) {
+  return (
+    <button type="button" className={`no-print btn btn-ghost btn-sm ${className}`} onClick={onClick}>
+      <Plus size={14} /> {label}
+    </button>
+  )
+}
+
+function RemoveLine({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="no-print btn btn-ghost btn-icon shrink-0" style={{ width: 20, height: 20 }} aria-label={label} title={label} onClick={onClick}>
+      <X size={14} />
+    </button>
+  )
+}
+
+/** 손으로 더한 「n) …」 줄들. first 는 첫 줄의 번호 */
+function ItemLines({ items, first, onChange }: { items: string[]; first: number; onChange: (v: string[]) => void }) {
+  return (
+    <>
+      {items.map((t, i) => (
+        <div key={i} className="flex gap-1 pl-3">
+          <span className="shrink-0">{first + i})</span>
+          <AutoText value={t} onChange={(v) => onChange(items.map((x, j) => (j === i ? v : x)))} />
+          <RemoveLine label="이 항목 빼기" onClick={() => onChange(items.filter((_, j) => j !== i))} />
+        </div>
+      ))}
+    </>
+  )
+}
 
 type Manual = Partial<Record<'title' | 'agenda' | 'datetime_text' | 'referred_line' | 'basis_date_text' | 'basis_phrase', boolean>>
 type Draft = MinutesPayload & { _manual?: Manual }
@@ -351,6 +383,12 @@ function Editor({
   }
   const setStudent = (i: number, patch: Partial<MinutesStudent>) => update({ students: p.students.map((s, j) => (j === i ? { ...s, ...patch } : s)) })
 
+  // 손으로 더한 항목(옛 회의록에는 없으므로 빈 목록으로 읽는다)
+  const refExtra = p.referred_extra || []
+  const planExtra = p.plan_extra || []
+  const sections = (p.extra_sections || []).map((s) => ({ title: s.title || '', items: s.items || [] }))
+  const setSection = (i: number, patch: Partial<MinutesSection>) => update({ extra_sections: sections.map((s, j) => (j === i ? { ...s, ...patch } : s)) })
+
   const crisisCount = p.students.filter((s) => s.kind === 'crisis').length
   const guideCount = p.students.length - crisisCount
 
@@ -675,6 +713,8 @@ function Editor({
                       <span className="shrink-0">1)</span>
                       <AutoText value={p.referred_line} onChange={(v) => update({ referred_line: v }, 'referred_line')} />
                     </p>
+                    <ItemLines items={refExtra} first={2} onChange={(v) => update({ referred_extra: v })} />
+                    {!locked && <AddLine className="ml-3" label="항목 추가" onClick={() => update({ referred_extra: [...refExtra, ''] })} />}
                     <p>2. 학생선도 소위원회 회부 학생 위반 사항({p.basis_date_text} 기준)</p>
                     {p.students.length === 0 && <p className="pl-3">해당 학생 없음</p>}
                     {chunks.map((chunk, ci) => (
@@ -716,6 +756,24 @@ function Editor({
                           )}
                         </tbody>
                       </table>
+                    )}
+                    <ItemLines items={planExtra} first={3} onChange={(v) => update({ plan_extra: v })} />
+                    {!locked && <AddLine className="ml-3" label="항목 추가" onClick={() => update({ plan_extra: [...planExtra, ''] })} />}
+                    {sections.map((sec, si) => (
+                      <div key={si} className="mt-4">
+                        <div className="flex gap-1">
+                          <span className="shrink-0">{4 + si}.</span>
+                          <input className="edit" placeholder="항목 제목" value={sec.title} onChange={(e) => setSection(si, { title: e.target.value })} />
+                          <RemoveLine label="이 큰 항목 빼기" onClick={() => update({ extra_sections: sections.filter((_, j) => j !== si) })} />
+                        </div>
+                        <ItemLines items={sec.items} first={1} onChange={(v) => setSection(si, { items: v })} />
+                        {!locked && <AddLine className="ml-3" label="항목 추가" onClick={() => setSection(si, { items: [...sec.items, ''] })} />}
+                      </div>
+                    ))}
+                    {!locked && (
+                      <div className="mt-4">
+                        <AddLine label={`큰 항목 추가 (${4 + sections.length}.)`} onClick={() => update({ extra_sections: [...sections, { title: '', items: [] }] })} />
+                      </div>
                     )}
                   </td>
                 </tr>
